@@ -54,14 +54,18 @@ class ConfiguracionInventarioTest extends TestCase
         $this->getJson('/api/v1/inventario/configuracion')->assertOk()->assertJsonPath('data.'.$catalogo.'.0.id', $id);
     }
 
-    public function test_carga_tres_tipos_iniciales_sin_llenar_los_demas_catalogos(): void
+    public function test_carga_tipos_iniciales_sin_alterar_los_demas_catalogos(): void
     {
         $this->administrador();
+        $cantidades = collect(['unidades' => 'unidades_inventario', 'categorias' => 'categorias_inventario',
+            'subcategorias' => 'subcategorias_inventario', 'clasificaciones' => 'clasificaciones_inventario'])
+            ->map(fn (string $tabla): int => DB::table($tabla)->count());
         $this->seed(ConfiguracionInventarioSeeder::class);
 
-        $this->getJson('/api/v1/inventario/configuracion')->assertOk()->assertJsonCount(3, 'data.tipos')
-            ->assertJsonCount(0, 'data.unidades')->assertJsonCount(0, 'data.categorias')
-            ->assertJsonCount(0, 'data.subcategorias')->assertJsonCount(0, 'data.clasificaciones');
+        $respuesta = $this->getJson('/api/v1/inventario/configuracion')->assertOk()->assertJsonCount(4, 'data.tipos');
+        foreach ($cantidades as $catalogo => $cantidad) {
+            $respuesta->assertJsonCount($cantidad, 'data.'.$catalogo);
+        }
     }
 
     public function test_rechaza_duplicados_aunque_cambien_mayusculas_o_tildes(): void
@@ -197,7 +201,8 @@ class ConfiguracionInventarioTest extends TestCase
 
         $this->seed(ConfiguracionInventarioSeeder::class);
 
-        $this->assertDatabaseCount('tipos_inventario', 3);
+        $this->assertDatabaseCount('tipos_inventario', 4);
+        $this->assertDatabaseHas('tipos_inventario', ['clave' => 'CONSULTA', 'tipo_base' => 'SERVICIO', 'activo' => true]);
         $this->assertDatabaseHas('tipos_inventario', ['clave' => 'PRODUCTO', 'activo' => false]);
     }
 
