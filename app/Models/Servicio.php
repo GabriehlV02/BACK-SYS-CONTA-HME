@@ -14,7 +14,7 @@ class Servicio extends Model
 
     protected $table = 'servicios';
 
-    protected $fillable = ['nombre', 'clave', 'descripcion', 'tipo_id', 'categoria_id', 'subcategoria_id', 'unidad_id', 'clasificacion_id', 'precio_venta', 'estado', 'numero_serie', 'imagen'];
+    protected $fillable = ['nombre', 'clave', 'descripcion', 'tipo_id', 'categoria_id', 'subcategoria_id', 'unidad_id', 'clasificacion_id', 'precio_venta', 'estado', 'numero_serie', 'imagen', 'modalidad_cobro'];
 
     protected function casts(): array
     {

@@ -38,6 +38,7 @@ class ServiciosController extends Controller
             'categoria' => $servicio->categoria?->clave ?? '', 'grupo' => $servicio->subcategoria?->clave ?? '',
             'unidadMedida' => $servicio->unidad?->clave ?? '', 'clasificacion' => $servicio->clasificacion?->clave ?? '',
             'precioVenta' => $servicio->precio_venta, 'estado' => $servicio->estado, 'stock' => 0,
+            'modalidadCobro' => $servicio->modalidad_cobro,
             'numeroSerie' => $servicio->numero_serie ?? '', 'usarNumeroSerie' => filled($servicio->numero_serie),
             'imagen' => $servicio->imagen,
         ];

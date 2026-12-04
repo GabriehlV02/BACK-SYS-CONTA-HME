@@ -34,6 +34,7 @@ class GuardarServicioRequest extends FormRequest
             'unidad_id' => $this->has('unidadMedida') ? UnidadInventario::where('clave', $clave('unidadMedida'))->value('id') : $servicio?->unidad_id,
             'clasificacion_id' => $this->has('clasificacion') ? ($clave('clasificacion') !== '' ? ClasificacionInventario::where('clave', $clave('clasificacion'))->value('id') : null) : $servicio?->clasificacion_id,
             'precio_venta' => $this->input('precioVenta'),
+            'modalidad_cobro' => $this->has('modalidadCobro') ? $this->input('modalidadCobro') : $servicio?->modalidad_cobro,
             'numero_serie' => $this->has('usarNumeroSerie') ? ($this->boolean('usarNumeroSerie') ? $this->input('numeroSerie') : null) : $servicio?->numero_serie,
             'estado' => $this->has('estado') ? $clave('estado') : ($servicio?->estado ?? 'ACTIVO'),
         ]);
@@ -53,6 +54,7 @@ class GuardarServicioRequest extends FormRequest
             'clasificacion_id' => ['nullable', 'uuid', Rule::exists('clasificaciones_inventario', 'id')->where('activo', true)],
             'precio_venta' => ['required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
             'estado' => ['required', Rule::in(['ACTIVO', 'INACTIVO'])],
+            'modalidad_cobro' => [Rule::requiredIf($this->esEquipoMedico()), 'nullable', Rule::in(['POR_HORA', 'USO_UNICO'])],
             'usarNumeroSerie' => ['sometimes', 'boolean'],
             'numero_serie' => ['nullable', 'string', 'max:100', Rule::requiredIf($this->boolean('usarNumeroSerie'))],
             'imagen' => ['nullable', 'string', 'max:2000000', 'regex:~^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$~'],
@@ -75,11 +77,21 @@ class GuardarServicioRequest extends FormRequest
             'unidad_id.exists' => 'Selecciona una unidad de medida activa.',
             'precio_venta.min' => 'El precio no puede ser negativo.',
             'precio_venta.decimal' => 'El precio admite hasta dos decimales.',
+            'modalidad_cobro.required' => 'Selecciona si el equipo se cobra por hora o por uso único.',
+            'modalidad_cobro.in' => 'La modalidad debe ser por hora o por uso único.',
         ];
     }
 
     public function datosServicio(): array
     {
         return $this->safe()->except(['clasificacion', 'usarNumeroSerie']);
+    }
+
+    private function esEquipoMedico(): bool
+    {
+        $tipo = TipoInventario::find($this->input('tipo_id'));
+
+        return $tipo && (Str::upper(Str::ascii(Str::squish($tipo->nombre))) === 'EQUIPOS MEDICOS'
+            || Str::upper(Str::ascii(Str::squish($tipo->clave))) === 'EQUIPOS MEDICOS');
     }
 }

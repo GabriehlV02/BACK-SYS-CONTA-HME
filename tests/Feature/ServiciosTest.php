@@ -42,6 +42,46 @@ class ServiciosTest extends TestCase
         $this->actingAs(UsuarioSistema::factory()->conRol()->create(), 'contable');
     }
 
+    public function test_equipo_medico_guarda_modalidad_y_la_conserva_al_editar_otro_campo(): void
+    {
+        $this->administrador();
+        $tipo = TipoInventario::factory()->create(['nombre' => 'EQUIPOS MEDICOS', 'clave' => 'EQUIPOS MEDICOS', 'tipo_base' => 'SERVICIO']);
+        $datos = ['nombre' => 'Monitor QA', 'descripcion' => 'Equipo de prueba', 'tipoOpcion' => $tipo->clave, 'precioVenta' => '40.00', 'modalidadCobro' => 'POR_HORA'];
+        $id = $this->postJson('/api/v1/inventario/servicios', $datos)->assertCreated()->assertJsonPath('data.modalidadCobro', 'POR_HORA')->json('data.id');
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'modalidad_cobro' => 'POR_HORA', 'unidad_id' => null]);
+        unset($datos['modalidadCobro']);
+        $this->putJson('/api/v1/inventario/servicios/'.$id, [...$datos, 'precioVenta' => '45.00'])->assertOk()->assertJsonPath('data.modalidadCobro', 'POR_HORA');
+        $this->putJson('/api/v1/inventario/servicios/'.$id, [...$datos, 'modalidadCobro' => 'USO_UNICO'])->assertOk()->assertJsonPath('data.modalidadCobro', 'USO_UNICO');
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'modalidad_cobro' => 'USO_UNICO']);
+        $this->getJson('/api/v1/inventario/servicios')->assertOk()->assertJsonFragment(['id' => $id, 'modalidadCobro' => 'USO_UNICO']);
+    }
+
+    public function test_equipo_medico_exige_modalidad_valida_sin_aceptar_columna_inyectada(): void
+    {
+        $this->administrador();
+        $tipo = TipoInventario::factory()->create(['nombre' => 'Equipos médicos', 'clave' => 'EQUIPOS MEDICOS', 'tipo_base' => 'SERVICIO']);
+        $datos = ['nombre' => 'Monitor QA', 'descripcion' => 'Equipo de prueba', 'tipoOpcion' => $tipo->clave, 'precioVenta' => '40.00'];
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'modalidad_cobro' => 'POR_HORA'])->assertUnprocessable()->assertJsonValidationErrors('modalidad_cobro');
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'modalidadCobro' => 'POR_DIA'])->assertUnprocessable()->assertJsonValidationErrors('modalidad_cobro');
+        $this->assertDatabaseCount('servicios', 0);
+    }
+
+    public function test_migracion_inicializa_equipos_existentes_sin_cambiar_precios_ni_servicios_generales(): void
+    {
+        $tipo = TipoInventario::factory()->create(['nombre' => 'EQUIPOS MEDICOS', 'clave' => 'EQUIPOS MEDICOS', 'tipo_base' => 'SERVICIO']);
+        $hora = UnidadInventario::factory()->create(['nombre' => 'HORA']);
+        $equipoHora = Servicio::factory()->create(['tipo_id' => $tipo->id, 'unidad_id' => $hora->id, 'precio_venta' => '30.00']);
+        $equipoUnico = Servicio::factory()->create(['tipo_id' => $tipo->id, 'unidad_id' => null, 'precio_venta' => '50.00']);
+        $otro = Servicio::factory()->create(['unidad_id' => $hora->id]);
+        $migracion = require database_path('migrations/2026_12_04_150758_add_modalidad_cobro_to_servicios_table.php');
+        $migracion->down();
+        $migracion->up();
+        $this->assertDatabaseHas('servicios', ['id' => $equipoHora->id, 'modalidad_cobro' => 'POR_HORA', 'precio_venta' => '30.00']);
+        $this->assertDatabaseHas('servicios', ['id' => $equipoUnico->id, 'modalidad_cobro' => 'USO_UNICO', 'precio_venta' => '50.00']);
+        $this->assertDatabaseHas('servicios', ['id' => $otro->id, 'modalidad_cobro' => null]);
+        $this->assertDatabaseCount('servicios', 3);
+    }
+
     private function datos(): array
     {
         $categoria = CategoriaInventario::factory()->create();
