@@ -59,6 +59,11 @@ class GuardarServicioRequest extends FormRequest
             'numero_serie' => ['nullable', 'string', 'max:100', Rule::requiredIf($this->boolean('usarNumeroSerie'))],
             'imagen' => ['nullable', 'string', 'max:2000000', 'regex:~^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$~'],
             'stock' => ['prohibited'], 'lote' => ['prohibited'],
+            'precioServicio' => [Rule::prohibitedIf(! $this->esProcedimiento()), 'sometimes', 'required', 'numeric', 'min:0', 'max:9999999999.99', 'decimal:0,2'],
+            'insumos' => [Rule::prohibitedIf(! $this->esProcedimiento()), 'sometimes', 'array', 'max:100'],
+            'insumos.*' => ['array:itemId,cantidad'],
+            'insumos.*.itemId' => ['required', 'integer', 'distinct', Rule::exists('items_inventario', 'id')->where('estado', 'ACTIVO')],
+            'insumos.*.cantidad' => ['required', 'numeric', 'min:0.001', 'max:1000000', 'decimal:0,3'],
         ];
     }
 
@@ -84,7 +89,12 @@ class GuardarServicioRequest extends FormRequest
 
     public function datosServicio(): array
     {
-        return $this->safe()->except(['clasificacion', 'usarNumeroSerie']);
+        return $this->safe()->except(['clasificacion', 'usarNumeroSerie', 'precioServicio', 'insumos']);
+    }
+
+    public function esProcedimiento(): bool
+    {
+        return TipoInventario::whereKey($this->input('tipo_id'))->where('clave', 'PROCEDIMIENTOS')->exists();
     }
 
     private function esEquipoMedico(): bool

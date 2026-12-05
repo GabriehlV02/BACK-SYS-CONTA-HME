@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Flows\Usuarios\Models\UsuarioSistema;
 use App\Models\CategoriaInventario;
 use App\Models\ClasificacionInventario;
+use App\Models\ItemInventario;
+use App\Models\ProductoBase;
 use App\Models\Servicio;
 use App\Models\SubcategoriaInventario;
 use App\Models\TipoInventario;
@@ -18,6 +20,62 @@ use Tests\TestCase;
 class ServiciosTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function insumoPaquete(string $precio): ItemInventario
+    {
+        $tipo = TipoInventario::factory()->create(['tipo_base' => 'INSUMO', 'activo' => true]);
+        $producto = ProductoBase::factory()->create(['tipo_id' => $tipo->id, 'estado' => 'ACTIVO']);
+
+        return ItemInventario::factory()->create(['producto_base_id' => $producto->id, 'precio_1' => $precio, 'estado' => 'ACTIVO']);
+    }
+
+    public function test_paquete_suma_servicio_e_insumos_y_conserva_desglose_al_editar(): void
+    {
+        $this->administrador();
+        $guantes = $this->insumoPaquete('3.25');
+        $suero = $this->insumoPaquete('20.00');
+        $datos = ['nombre' => 'Puesta de suero QA', 'descripcion' => 'Paquete QA', 'tipoOpcion' => 'PROCEDIMIENTOS', 'precioVenta' => '0.01', 'precioServicio' => '50.00',
+            'insumos' => [['itemId' => $guantes->id, 'cantidad' => 2], ['itemId' => $suero->id, 'cantidad' => 1]]];
+        $id = $this->postJson('/api/v1/inventario/servicios', $datos)->assertCreated()->assertJsonPath('data.precioVenta', '76.50')->assertJsonPath('data.precioServicio', '50.00')->assertJsonCount(2, 'data.insumos')->json('data.id');
+        $this->assertDatabaseHas('procedimiento_insumos', ['servicio_id' => $id, 'item_id' => $guantes->id, 'cantidad' => 2, 'precio_unitario' => '3.25']);
+        $guantes->update(['precio_1' => '9.00']);
+        $datos['insumos'][0]['cantidad'] = 1;
+        $datos['precioServicio'] = '60.00';
+        $this->putJson('/api/v1/inventario/servicios/'.$id, $datos)->assertOk()->assertJsonPath('data.precioVenta', '83.25')->assertJsonCount(2, 'data.insumos');
+        $this->getJson('/api/v1/inventario/servicios')->assertOk()->assertJsonFragment(['precioServicio' => '60.00']);
+        $this->putJson('/api/v1/inventario/servicios/'.$id, [...$datos, 'insumos' => []])->assertOk()->assertJsonPath('data.precioVenta', '60.00')->assertJsonCount(0, 'data.insumos');
+        $this->assertDatabaseCount('procedimiento_insumos', 0);
+    }
+
+    public function test_paquete_rechaza_insumos_duplicados_inactivos_cantidad_invalida_y_precios_inyectados(): void
+    {
+        $this->administrador();
+        $item = $this->insumoPaquete('5.00');
+        $datos = ['nombre' => 'Paquete invalido QA', 'descripcion' => 'Prueba', 'tipoOpcion' => 'PROCEDIMIENTOS', 'precioVenta' => '50.00', 'precioServicio' => '50.00'];
+        $fila = ['itemId' => $item->id, 'cantidad' => 1];
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'insumos' => [$fila, $fila]])->assertUnprocessable();
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'insumos' => [[...$fila, 'cantidad' => 0]]])->assertUnprocessable();
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'insumos' => [[...$fila, 'precioUnitario' => '0.01']]])->assertUnprocessable();
+        $item->update(['estado' => 'INACTIVO']);
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'insumos' => [$fila]])->assertUnprocessable();
+        $item->update(['estado' => 'ACTIVO']);
+        $item->productoBase->update(['estado' => 'INACTIVO']);
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'insumos' => [$fila]])->assertUnprocessable();
+        $otroTipo = TipoInventario::factory()->create(['tipo_base' => 'SERVICIO', 'activo' => true]);
+        $this->postJson('/api/v1/inventario/servicios', [...$datos, 'tipoOpcion' => $otroTipo->clave, 'insumos' => [$fila]])->assertUnprocessable();
+        $this->assertDatabaseCount('servicios', 0);
+        $this->assertDatabaseCount('procedimiento_insumos', 0);
+    }
+
+    public function test_paquete_redondea_centavos_y_rechaza_total_excesivo_sin_guardado_parcial(): void
+    {
+        $this->administrador();
+        $item = $this->insumoPaquete('5.00');
+        $datos = ['nombre' => 'Paquete fraccionado QA', 'descripcion' => 'Prueba', 'tipoOpcion' => 'PROCEDIMIENTOS', 'precioVenta' => '0', 'precioServicio' => '0', 'insumos' => [['itemId' => $item->id, 'cantidad' => '0.001']]];
+        $id = $this->postJson('/api/v1/inventario/servicios', $datos)->assertCreated()->assertJsonPath('data.precioVenta', '0.01')->json('data.id');
+        $this->putJson('/api/v1/inventario/servicios/'.$id, [...$datos, 'precioServicio' => '9999999999.99'])->assertUnprocessable();
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'precio_venta' => '0.01', 'precio_servicio' => '0.00']);
+    }
 
     protected function setUp(): void
     {

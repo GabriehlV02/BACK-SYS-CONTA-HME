@@ -6,6 +6,7 @@ use Database\Factories\ServicioFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Servicio extends Model
 {
@@ -18,7 +19,12 @@ class Servicio extends Model
 
     protected function casts(): array
     {
-        return ['precio_venta' => 'decimal:2'];
+        return ['precio_venta' => 'decimal:2', 'precio_servicio' => 'decimal:2'];
+    }
+
+    public function insumos(): BelongsToMany
+    {
+        return $this->belongsToMany(ItemInventario::class, 'procedimiento_insumos', 'servicio_id', 'item_id')->withPivot(['cantidad', 'precio_unitario']);
     }
 
     public function tipo(): BelongsTo
