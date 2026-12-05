@@ -36,6 +36,21 @@ class ServiciosTest extends TestCase
         $this->getJson('/api/v1/ventas/catalogo')->assertOk()->assertJsonFragment(['nombre' => 'Consulta nueva']);
     }
 
+    public function test_registra_y_edita_procedimiento_en_catalogo_compartido(): void
+    {
+        $this->administrador();
+        $datos = ['nombre' => 'Curacion QA', 'descripcion' => 'Procedimiento de prueba', 'tipoOpcion' => 'PROCEDIMIENTOS', 'precioVenta' => '35.00'];
+        $id = $this->postJson('/api/v1/inventario/servicios', $datos)->assertCreated()->assertJsonPath('data.tipoOpcion', 'PROCEDIMIENTOS')->json('data.id');
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'tipo_id' => TipoInventario::where('clave', 'PROCEDIMIENTOS')->value('id'), 'precio_venta' => '35.00']);
+        $this->putJson('/api/v1/inventario/servicios/'.$id, [...$datos, 'precioVenta' => '45.00'])->assertOk()->assertJsonPath('data.precioVenta', '45.00');
+        $this->getJson('/api/v1/ventas/catalogo')->assertOk()->assertJsonFragment(['nombre' => 'Curacion QA']);
+        $migracion = require database_path('migrations/2026_12_04_173024_registrar_tipo_procedimientos_en_inventario.php');
+        $migracion->up();
+        $migracion->down();
+        $this->assertSame(1, TipoInventario::where('clave', 'PROCEDIMIENTOS')->count());
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'precio_venta' => '45.00']);
+    }
+
     private function administrador(): void
     {
         $this->seed(GestionAccesosSeeder::class);
