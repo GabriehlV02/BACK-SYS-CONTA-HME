@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Flows\Usuarios\Models\UsuarioSistema;
+use App\Models\Caja;
 use App\Models\CarritoVenta;
 use App\Models\CarritoVentaDetalle;
 use App\Models\Cliente;
@@ -77,9 +78,11 @@ class VentaDirectaTest extends TestCase
     {
         $this->autenticarAdministrador();
         $cliente = Cliente::factory()->create();
+        $caja = Caja::factory()->create();
 
         $respuesta = $this->postJson('/api/v1/ventas', [
             'cliente_id' => $cliente->id,
+            'caja_id' => $caja->id,
             'descuento' => 10,
             'detalles' => [
                 [

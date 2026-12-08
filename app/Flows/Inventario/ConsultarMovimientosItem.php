@@ -4,6 +4,7 @@ namespace App\Flows\Inventario;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ConsultarMovimientosItem
 {
@@ -61,6 +62,25 @@ class ConsultarMovimientosItem
                         continue;
                     }
                     $agregar('traspaso-'.$fila->id.'-'.$indice.'-'.$tipo, $fila->dispensado_en, $tipo, 'Traspaso de insumos', (float) $linea['cantidad'], (int) $almacenId, 'SOL-'.strtoupper(substr($fila->id, 0, 8)));
+                }
+            }
+        }
+        if (Schema::hasTable('farmacia_devoluciones')) {
+            $devoluciones = DB::table('farmacia_devoluciones')->where('created_at', '>=', $inicio)->where('created_at', '<', $fin)
+                ->when($almacenIds !== null, fn ($q) => $q->where(fn ($q) => $q->whereIn('almacen_origen_id', $almacenIds)->orWhereIn('almacen_destino_id', $almacenIds)));
+            $revisados = 0;
+            foreach ($devoluciones->limit(10001)->cursor() as $fila) {
+                abort_if(++$revisados > 10000, 422, 'Hay demasiadas devoluciones. Reduce el rango de fechas.');
+                foreach (json_decode($fila->movimientos, true, 512, JSON_THROW_ON_ERROR) as $indice => $linea) {
+                    if ((int) $linea['item_id'] !== $itemId) {
+                        continue;
+                    }
+                    foreach (['salida' => $fila->almacen_origen_id, 'entrada' => $fila->almacen_destino_id] as $tipo => $almacenId) {
+                        if ($almacenIds !== null && ! in_array((int) $almacenId, $almacenIds, true)) {
+                            continue;
+                        }
+                        $agregar('devolucion-'.$fila->id.'-'.$indice.'-'.$tipo, $fila->created_at, $tipo, 'Devolución de farmacia', (float) $linea['cantidad'], (int) $almacenId, 'DEV-'.strtoupper(substr($fila->id, 0, 8)), $linea['lote'] ?? '');
+                    }
                 }
             }
         }

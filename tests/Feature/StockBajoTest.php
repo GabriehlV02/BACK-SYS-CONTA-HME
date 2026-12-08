@@ -10,8 +10,10 @@ use App\Models\IngresoStock;
 use App\Models\ItemInventario;
 use App\Models\LoteItem;
 use Database\Seeders\GestionAccesosSeeder;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -127,6 +129,29 @@ class StockBajoTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonCount(2, 'movimientos')->assertJsonPath('totales.entradas', 3.125)->assertJsonPath('totales.salidas', 3.125)->assertJsonPath('totales.neto', 0);
         $this->getJson($url.'&almacen_id='.$origen->id)->assertOk()->assertJsonCount(1, 'movimientos')->assertJsonPath('totales.entradas', 0)->assertJsonPath('totales.salidas', 3.125);
         $this->getJson($url.'&almacen_id='.$destino->id)->assertOk()->assertJsonCount(1, 'movimientos')->assertJsonPath('totales.entradas', 3.125)->assertJsonPath('totales.salidas', 0);
+    }
+
+    public function test_incluye_devoluciones_en_ambos_almacenes_sin_duplicar_el_saldo_global(): void
+    {
+        $this->administrador();
+        Schema::create('farmacia_devoluciones', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->unsignedBigInteger('almacen_origen_id');
+            $table->unsignedBigInteger('almacen_destino_id');
+            $table->json('movimientos');
+            $table->timestamps();
+        });
+        $lote = LoteItem::factory()->create();
+        $origen = AlmacenInventario::factory()->create();
+        $destino = AlmacenInventario::factory()->create();
+        ExistenciaLote::factory()->create(['lote_id' => $lote->id, 'almacen_id' => $origen->id]);
+        ExistenciaLote::factory()->create(['lote_id' => $lote->id, 'almacen_id' => $destino->id]);
+        DB::table('farmacia_devoluciones')->insert(['id' => (string) Str::uuid(), 'almacen_origen_id' => $origen->id, 'almacen_destino_id' => $destino->id,
+            'movimientos' => json_encode([['item_id' => $lote->item_id, 'lote' => $lote->numero, 'cantidad' => 1.5], ['item_id' => 999999, 'cantidad' => 20]]), 'created_at' => '2026-11-12 10:00:00', 'updated_at' => '2026-11-12 10:00:00']);
+        $url = '/api/v1/stock/items/'.$lote->item_id.'/movimientos?desde=2026-11-01&hasta=2026-11-30';
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'movimientos')->assertJsonPath('totales.entradas', 1.5)->assertJsonPath('totales.salidas', 1.5)->assertJsonPath('totales.neto', 0);
+        $this->getJson($url.'&almacen_id='.$origen->id)->assertOk()->assertJsonCount(1, 'movimientos')->assertJsonPath('totales.salidas', 1.5)->assertJsonPath('totales.entradas', 0);
+        $this->getJson($url.'&almacen_id='.$destino->id)->assertOk()->assertJsonCount(1, 'movimientos')->assertJsonPath('totales.entradas', 1.5)->assertJsonPath('totales.salidas', 0);
     }
 
     public function test_pagina_los_movimientos_sin_recortar_los_totales_del_periodo(): void
