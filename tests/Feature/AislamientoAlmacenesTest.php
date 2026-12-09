@@ -91,6 +91,7 @@ class AislamientoAlmacenesTest extends TestCase
 
     public function test_catalogo_de_ventas_usa_solo_existencias_autorizadas_y_no_datos_de_ejemplo(): void
     {
+        $this->lote->update(['vencimiento' => '2027-09-01']);
         $caja = Caja::factory()->create(['sucursal_id' => $this->propio->sucursal_id, 'activo' => true]);
         $caja->almacenes()->attach($this->propio->id);
         $this->usuario->cajasAsignadas()->attach($caja->id);
@@ -99,6 +100,7 @@ class AislamientoAlmacenesTest extends TestCase
         $this->assertCount(1, $productos);
         $this->assertSame($this->propio->id, $productos[0]['almacenId']);
         $this->assertEquals(7, $productos[0]['stock']);
+        $this->assertSame('2027-09-01', $productos[0]['fechaVencimiento']);
         $this->usuario->almacenesAsignados()->detach();
         $respuesta = $this->getJson('/api/v1/ventas/catalogo')->assertOk()->assertJsonCount(0, 'almacenes');
         $this->assertCount(0, collect($respuesta->json('data'))->filter(fn ($item) => $item['tipo'] !== 'Servicio'));

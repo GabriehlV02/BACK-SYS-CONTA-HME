@@ -44,6 +44,7 @@ class CatalogoVentasController
             'tipo' => $e->lote->item->productoBase->tipo->tipo_base === 'INSUMO' ? 'Insumo' : 'Producto',
             'categoria' => $e->lote->item->productoBase->categoria?->nombre ?? '',
             'precio' => (float) $e->lote->precio_1, 'stock' => (float) $e->cantidad, 'almacenId' => $e->almacen_id,
+            'fechaVencimiento' => $e->lote->vencimiento?->format('Y-m-d'),
         ]);
         $servicios = Servicio::with('categoria')->where('estado', 'ACTIVO')
             ->whereHas('tipo', fn (Builder $q) => $q->where('activo', true))->where(fn (Builder $q) => $q->whereNull('unidad_id')->orWhereHas('unidad', fn (Builder $unidad) => $unidad->where('activo', true)))
