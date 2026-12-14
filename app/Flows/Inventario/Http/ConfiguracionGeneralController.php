@@ -38,16 +38,14 @@ class ConfiguracionGeneralController extends Controller
 
     public function storeAlmacen(Request $request): JsonResponse
     {
-        $this->normalizarCodigo($request);
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:150'],
-            'codigo' => ['required', 'string', 'max:30', Rule::unique('almacenes_inventario', 'codigo')],
             'sucursalId' => ['required', 'integer', Rule::exists('sucursales_inventario', 'id')->where('activo', true)],
             'tiposItem' => ['required', 'array', 'min:1', 'max:3'],
             'tiposItem.*' => ['required', 'string', 'distinct', Rule::in(['Productos', 'Insumos', 'Servicios'])],
         ]);
         $almacen = AlmacenInventario::create([
-            'nombre' => $datos['nombre'], 'codigo' => $datos['codigo'], 'sucursal_id' => $datos['sucursalId'],
+            'nombre' => $datos['nombre'], 'codigo' => AlmacenInventario::generarCodigo(), 'sucursal_id' => $datos['sucursalId'],
             'tipos_item' => $datos['tiposItem'], 'activo' => true,
         ]);
 

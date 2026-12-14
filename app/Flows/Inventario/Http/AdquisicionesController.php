@@ -57,14 +57,14 @@ class AdquisicionesController extends Controller
     {
         $this->acceso->exigirCatalogoCentral();
         $datos = $request->validate([
-            'nombre' => ['required', 'string', 'max:150'], 'codigo' => ['required', 'string', 'max:30', Rule::unique('almacenes_inventario')],
+            'nombre' => ['required', 'string', 'max:150'],
             'sucursal_id' => ['nullable', 'integer', Rule::exists('sucursales_inventario', 'id')->where('activo', true)],
             'sucursal_nombre' => ['required_without:sucursal_id', 'nullable', 'string', 'max:150'],
         ]);
         $almacen = DB::transaction(function () use ($datos): AlmacenInventario {
             $sucursalId = $datos['sucursal_id'] ?? SucursalInventario::create(['nombre' => $datos['sucursal_nombre'], 'codigo' => 'SUC-'.Str::random(20), 'activo' => true])->id;
 
-            return AlmacenInventario::create(['nombre' => $datos['nombre'], 'codigo' => $datos['codigo'], 'sucursal_id' => $sucursalId, 'activo' => true]);
+            return AlmacenInventario::create(['nombre' => $datos['nombre'], 'codigo' => AlmacenInventario::generarCodigo(), 'sucursal_id' => $sucursalId, 'activo' => true]);
         });
 
         return response()->json(['data' => $almacen->load('sucursal')], 201);

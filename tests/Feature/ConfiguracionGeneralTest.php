@@ -59,15 +59,19 @@ class ConfiguracionGeneralTest extends TestCase
         $this->administrador();
         $sucursal = $this->postJson('/api/v1/configuracion/sucursales', ['nombre' => 'Hospital', 'direccion' => 'Avenida principal 25'])
             ->assertCreated()->assertJsonPath('data.direccion', 'Avenida principal 25')->json('data.id');
-        $almacen = $this->postJson('/api/v1/configuracion/almacenes', ['nombre' => 'Farmacia', 'codigo' => ' alm-far ', 'sucursalId' => $sucursal, 'tiposItem' => ['Productos', 'Insumos']])
-            ->assertCreated()->assertJsonPath('data.codigo', 'ALM-FAR')->assertJsonPath('data.tiposItem', ['Productos', 'Insumos'])->json('data.id');
+        $almacen = $this->postJson('/api/v1/configuracion/almacenes', ['nombre' => 'Farmacia', 'sucursalId' => $sucursal, 'tiposItem' => ['Productos', 'Insumos']])
+            ->assertCreated()->assertJsonPath('data.tiposItem', ['Productos', 'Insumos'])->json('data.id');
         $this->assertDatabaseHas('sucursales_inventario', ['id' => $sucursal, 'direccion' => 'Avenida principal 25']);
         $this->assertDatabaseHas('almacenes_inventario', ['id' => $almacen, 'sucursal_id' => $sucursal]);
         $this->getJson('/api/v1/configuracion/general')->assertOk()->assertJsonPath('data.sucursales.0.almacenes', 1)->assertJsonPath('data.almacenes.0.id', $almacen);
         $this->getJson('/api/v1/adquisiciones/opciones')->assertOk()->assertJsonPath('data.almacenes.0.id', $almacen);
-        $this->postJson('/api/v1/configuracion/almacenes', ['nombre' => 'Duplicado', 'codigo' => 'alm-far', 'sucursalId' => $sucursal, 'tiposItem' => ['Productos']])
-            ->assertUnprocessable()->assertJsonValidationErrors('codigo');
-        $this->assertDatabaseCount('almacenes_inventario', 1);
+        $codigo = $this->getJson('/api/v1/configuracion/general')->assertOk()->json('data.almacenes.0.codigo');
+        $this->assertMatchesRegularExpression('/^ALM-[A-Z0-9]{20}$/', $codigo);
+
+        $otroCodigo = $this->postJson('/api/v1/configuracion/almacenes', ['nombre' => 'Otro almacén', 'codigo' => $codigo, 'sucursalId' => $sucursal, 'tiposItem' => ['Productos']])
+            ->assertCreated()->json('data.codigo');
+        $this->assertMatchesRegularExpression('/^ALM-[A-Z0-9]{20}$/', $otroCodigo);
+        $this->assertNotSame($codigo, $otroCodigo);
     }
 
     #[TestWith([[]])]

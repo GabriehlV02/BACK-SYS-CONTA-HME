@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class AlmacenInventario extends Model
 {
@@ -17,6 +18,11 @@ class AlmacenInventario extends Model
     protected $table = 'almacenes_inventario';
 
     protected $fillable = ['nombre', 'codigo', 'sucursal_id', 'tipos_item', 'activo'];
+
+    public static function generarCodigo(): string
+    {
+        return 'ALM-'.Str::upper(Str::random(20));
+    }
 
     protected function casts(): array
     {

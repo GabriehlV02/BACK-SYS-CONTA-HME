@@ -200,12 +200,14 @@ class AdquisicionesTest extends TestCase
             ->assertJsonPath('data.items.0.codigoGenerico', $lote->item->productoBase->codigo);
     }
 
-    public function test_registra_destino_real_y_no_duplica_codigo(): void
+    public function test_registra_destino_real_con_codigo_generado(): void
     {
         $this->administrador();
-        $datos = ['nombre' => 'Farmacia', 'codigo' => 'FAR-01', 'sucursal_nombre' => 'Casa matriz'];
+        $datos = ['nombre' => 'Farmacia', 'sucursal_nombre' => 'Casa matriz'];
         $respuesta = $this->postJson('/api/v1/adquisiciones/almacenes', $datos)->assertCreated()->assertJsonPath('data.sucursal.nombre', 'Casa matriz');
-        $this->postJson('/api/v1/adquisiciones/almacenes', [...$datos, 'sucursal_id' => $respuesta->json('data.sucursal.id')])->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $codigo = $respuesta->json('data.codigo');
+        $this->assertMatchesRegularExpression('/^ALM-[A-Z0-9]{20}$/', $codigo);
+        $this->assertDatabaseHas('almacenes_inventario', ['id' => $respuesta->json('data.id'), 'codigo' => $codigo]);
         $this->assertDatabaseCount('almacenes_inventario', 1);
         $this->assertDatabaseCount('sucursales_inventario', 1);
     }
