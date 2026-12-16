@@ -11,6 +11,7 @@ use App\Flows\Inventario\Http\ProductosBaseController;
 use App\Flows\Inventario\Http\ServiciosController;
 use App\Flows\Inventario\Http\StockBajoController;
 use App\Flows\Inventario\Http\StockController;
+use App\Flows\Usuarios\Http\HuellasController;
 use App\Flows\Usuarios\Http\PacientesUsuariosController;
 use App\Flows\Usuarios\Http\RolesController;
 use App\Flows\Usuarios\Http\SesionController;
@@ -30,6 +31,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->group(function (): void {
     Route::get('csrf', [SesionController::class, 'csrf']);
+    Route::post('biometria/reto', [HuellasController::class, 'retoLogin'])->middleware('throttle:30,1');
+    Route::post('biometria/login', [HuellasController::class, 'login'])->middleware('throttle:login-contable');
     Route::post('login', [SesionController::class, 'store'])->middleware('throttle:login-contable');
     Route::post('logout', [SesionController::class, 'destroy']);
     Route::get('session', [SesionController::class, 'show'])
@@ -40,6 +43,7 @@ Route::post('integraciones/clinico/clientes', ClienteDesdeClinicoController::cla
     ->middleware(VerificarIntegracionClinica::class);
 
 Route::prefix('v1')->middleware(['web', 'auth:contable', VerificarAccesoContable::class])->group(function (): void {
+    Route::post('usuarios/huellas/reto', [HuellasController::class, 'retoRegistro'])->middleware('can:USUARIOS_CREAR');
     Route::get('especialidades', [EspecialidadesController::class, 'index']);
     Route::post('especialidades', [EspecialidadesController::class, 'store'])->middleware('can:ROLES_GESTIONAR');
     Route::patch('especialidades/{especialidad}', [EspecialidadesController::class, 'update'])->whereNumber('especialidad')->middleware('can:ROLES_GESTIONAR');

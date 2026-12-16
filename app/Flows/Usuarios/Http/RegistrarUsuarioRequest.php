@@ -25,6 +25,10 @@ class RegistrarUsuarioRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'huellas' => ['sometimes', 'array', 'list', 'size:2', 'prohibited_if:tipo_usuario,PACIENTE'],
+            'huellas.*' => ['required', 'array:datos,firma'],
+            'huellas.*.datos' => ['required', 'string', 'max:8192'],
+            'huellas.*.firma' => ['required', 'string', 'size:64'],
             'tipo_usuario' => ['required', Rule::in(['EMPRESA', 'PACIENTE'])],
             'paciente_id' => ['nullable', 'uuid', 'required_if:tipo_usuario,PACIENTE'],
             'nombres' => ['required', 'string', 'max:100'],

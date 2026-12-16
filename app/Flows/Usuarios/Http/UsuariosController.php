@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,9 +34,11 @@ class UsuariosController
                 ->orWhereIn('id', DB::table('rol_usuario')->join('roles', 'roles.id', '=', 'rol_usuario.rol_id')->where('roles.nombre', 'like', $busqueda)->select('usuario_id')));
         }
         $pagina = $query->latest()->orderBy('id')->paginate($datos['por_pagina'] ?? 20);
+        $huellas = DB::table('usuario_huellas')->whereIn('usuario_id', $pagina->getCollection()->pluck('id'))->get(['usuario_id', 'indice', 'dedo'])->groupBy('usuario_id');
         $roles = DB::table('rol_usuario')->join('roles', 'roles.id', '=', 'rol_usuario.rol_id')
             ->whereIn('usuario_id', $pagina->getCollection()->pluck('id'))->get(['usuario_id', 'roles.id', 'roles.nombre', 'roles.codigo'])->groupBy('usuario_id');
-        $pagina->getCollection()->transform(function (UsuarioSistema $usuario) use ($roles): UsuarioSistema {
+        $pagina->getCollection()->transform(function (UsuarioSistema $usuario) use ($roles, $huellas): UsuarioSistema {
+            $usuario->setAttribute('huellas', ($huellas->get($usuario->id) ?? collect())->map(fn ($h): array => ['indice' => $h->indice, 'dedo' => $h->dedo])->all());
             $usuario->setAttribute('roles', ($roles->get($usuario->id) ?? collect())->map(fn (object $rol): array => [
                 'id' => $rol->id, 'nombre' => $rol->nombre, 'codigo' => $rol->codigo,
             ])->values()->all());
@@ -49,15 +52,22 @@ class UsuariosController
     public function store(RegistrarUsuarioRequest $request): JsonResponse
     {
         $datos = $request->validated();
-        $usuario = DB::transaction(function () use ($datos): UsuarioSistema {
-            $usuario = UsuarioSistema::create([...Arr::except($datos, ['rol_id', 'password_confirmation', 'sucursal_ids', 'almacen_ids', 'caja_ids']), 'estado' => $datos['estado'] ?? 'ACTIVO']);
+        $capturas = [];
+        $usuario = DB::transaction(function () use ($datos, $request, &$capturas): UsuarioSistema {
+            $usuario = UsuarioSistema::create([...Arr::except($datos, ['huellas', 'rol_id', 'password_confirmation', 'sucursal_ids', 'almacen_ids', 'caja_ids']), 'estado' => $datos['estado'] ?? 'ACTIVO']);
             $this->asignarUbicaciones($usuario, $datos);
             if (! empty($datos['rol_id'])) {
                 $this->asignarRol($usuario, $datos['rol_id']);
             }
+            if (isset($datos['huellas'])) {
+                $capturas = app(HuellasController::class)->guardar($datos['huellas'], (string) $usuario->id, (string) $request->user('contable')->id, null);
+            }
 
             return $usuario;
         });
+        foreach ($capturas as $captura) {
+            Cache::forget('biometria:'.$captura['id']);
+        }
 
         return response()->json(['data' => $usuario->load(['sucursalesAsignadas', 'almacenesAsignados', 'cajasAsignadas'])], 201);
     }
@@ -73,15 +83,23 @@ class UsuariosController
         if ($registro->id === $request->user('contable')->id && ($datos['estado'] ?? 'ACTIVO') !== 'ACTIVO') {
             throw ValidationException::withMessages(['estado' => 'No puedes desactivar tu propia sesión.']);
         }
-        DB::transaction(function () use ($registro, $datos): void {
-            $atributos = Arr::except($datos, ['rol_id', 'password_confirmation', 'sucursal_ids', 'almacen_ids', 'caja_ids']);
+        $capturas = [];
+        DB::transaction(function () use ($registro, $datos, $request, &$capturas): void {
+            $atributos = Arr::except($datos, ['huellas', 'rol_id', 'password_confirmation', 'sucursal_ids', 'almacen_ids', 'caja_ids']);
             if (empty($atributos['password'])) {
                 unset($atributos['password']);
             }
             $registro->update($atributos);
             $this->asignarUbicaciones($registro, $datos);
             $this->asignarRol($registro, $datos['rol_id']);
+            if (isset($datos['huellas'])) {
+                $capturas = app(HuellasController::class)->guardar($datos['huellas'], (string) $registro->id, (string) $request->user('contable')->id, (string) $registro->id);
+            }
         });
+
+        foreach ($capturas as $captura) {
+            Cache::forget('biometria:'.$captura['id']);
+        }
 
         return response()->json(['data' => $registro->fresh(['sucursalesAsignadas', 'almacenesAsignados', 'cajasAsignadas'])]);
     }
