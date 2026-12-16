@@ -36,7 +36,7 @@ class RegistrarUsuarioRequest extends FormRequest
             'ci' => ['nullable', 'string', 'max:25'],
             'correo' => ['nullable', 'email', 'max:150'],
             'usuario' => ['required', 'string', 'max:60', Rule::unique('usuarios_sistema', 'usuario')],
-            'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+            'password' => ['required', 'string', 'min:7', 'max:255', 'confirmed'],
             'rol_id' => ['required_if:tipo_usuario,EMPRESA', 'nullable', 'uuid', Rule::exists('roles', 'id')->where('activo', true)->whereNot('codigo', 'PACIENTE_PORTAL')],
             'estado' => ['sometimes', Rule::in(['ACTIVO', 'INACTIVO'])],
             'sucursal' => ['nullable', 'string', 'max:150'],
@@ -98,7 +98,7 @@ class RegistrarUsuarioRequest extends FormRequest
         return [
             'nombres.required' => 'Ingresa los nombres.',
             'usuario.unique' => 'Ese usuario ya está registrado.',
-            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 7 caracteres.',
             'password.confirmed' => 'Las contraseñas no coinciden.',
             'rol_id.required_if' => 'Selecciona un rol para el usuario.',
             'rol_id.exists' => 'Selecciona un rol activo para usuarios del sistema.',

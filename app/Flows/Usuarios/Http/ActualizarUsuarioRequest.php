@@ -11,7 +11,7 @@ class ActualizarUsuarioRequest extends RegistrarUsuarioRequest
         $rules = parent::rules();
         $rules['tipo_usuario'] = ['required', Rule::in(['EMPRESA'])];
         $rules['usuario'] = ['required', 'string', 'max:60', Rule::unique('usuarios_sistema', 'usuario')->ignore($this->route('usuario'))];
-        $rules['password'] = ['nullable', 'string', 'min:8', 'max:255', 'confirmed'];
+        $rules['password'] = ['nullable', 'string', 'min:7', 'max:255', 'confirmed'];
 
         return $rules;
     }

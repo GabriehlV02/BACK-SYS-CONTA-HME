@@ -51,6 +51,27 @@ class GestionUsuariosTest extends TestCase
         $this->assertContains('VENTAS_VER', $response->json('data.0.permisos'));
     }
 
+    public function test_permite_registrar_y_actualizar_contrasenas_de_siete_numeros(): void
+    {
+        $this->administrador();
+        $datos = [...$this->datosUsuario($this->crearRol()), 'password' => '7654321', 'password_confirmation' => '7654321'];
+        $id = $this->postJson('/api/v1/usuarios', $datos)->assertCreated()->json('data.id');
+        $this->assertTrue(Hash::check('7654321', UsuarioSistema::findOrFail($id)->password));
+        $this->putJson('/api/v1/usuarios/'.$id, [...$datos, 'password' => '1234567', 'password_confirmation' => '1234567'])->assertOk();
+        Auth::guard('contable')->logout();
+        $this->postJson('/api/login', ['usuario' => 'ana', 'password' => '1234567'])->assertOk();
+    }
+
+    public function test_rechaza_contrasenas_de_seis_caracteres_al_registrar_y_actualizar(): void
+    {
+        $this->administrador();
+        $datos = $this->datosUsuario($this->crearRol());
+        $corta = [...$datos, 'password' => '123456', 'password_confirmation' => '123456'];
+        $this->postJson('/api/v1/usuarios', $corta)->assertUnprocessable()->assertJsonValidationErrors('password');
+        $id = $this->postJson('/api/v1/usuarios', $datos)->assertCreated()->json('data.id');
+        $this->putJson('/api/v1/usuarios/'.$id, $corta)->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
     public function test_crea_rol_usuario_y_permite_login_con_solo_los_permisos_asignados(): void
     {
         $this->administrador();
