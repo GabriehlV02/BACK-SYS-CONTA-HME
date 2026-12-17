@@ -15,7 +15,7 @@ class CategoriaInventario extends Model
 
     protected $table = 'categorias_inventario';
 
-    protected $fillable = ['nombre', 'clave', 'prefijo', 'activo'];
+    protected $fillable = ['nombre', 'clave', 'prefijo', 'activo', 'ambito'];
 
     protected $attributes = ['activo' => true];
 

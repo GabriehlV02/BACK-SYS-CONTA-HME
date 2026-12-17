@@ -55,6 +55,7 @@ class GuardarConfiguracionInventarioRequest extends FormRequest
             $rules['tipo_base'] = ['required', Rule::in(['PRODUCTO', 'INSUMO', 'SERVICIO'])];
         }
         if ($catalogo === 'categorias') {
+            $rules['ambito'] = ['sometimes', Rule::in(['GENERAL', 'LABORATORIO'])];
             $rules['prefijo'] = ['bail', 'required', 'string', 'max:10', 'regex:/^[A-Z0-9]+$/', Rule::unique('categorias_inventario', 'prefijo')];
         }
         if ($catalogo === 'subcategorias') {

@@ -61,9 +61,10 @@ class ConfiguracionInventarioController extends Controller
         return response()->json(['data' => $elemento]);
     }
 
-    public function opciones(): JsonResponse
+    public function opciones(Request $request): JsonResponse
     {
-        $categorias = CategoriaInventario::where('activo', true)
+        $ambito = $request->validate(['ambito' => ['sometimes', 'in:GENERAL,LABORATORIO']])['ambito'] ?? 'GENERAL';
+        $categorias = CategoriaInventario::where('ambito', $ambito)->where('activo', true)
             ->with(['subcategorias' => fn ($query) => $query->where('activo', true)->orderBy('nombre')])->orderBy('nombre')->get();
 
         return response()->json(['data' => [

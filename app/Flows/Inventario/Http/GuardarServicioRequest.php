@@ -47,7 +47,7 @@ class GuardarServicioRequest extends FormRequest
             'clave' => ['required', 'string', 'max:150', Rule::unique('servicios', 'clave')->ignore($this->route('servicio'))],
             'descripcion' => ['required', 'string', 'max:1000'],
             'tipo_id' => ['required', 'uuid', Rule::exists('tipos_inventario', 'id')->where('activo', true)->where('tipo_base', 'SERVICIO')],
-            'categoria_id' => [Rule::requiredIf($this->filled('categoria')), 'nullable', 'uuid', Rule::exists('categorias_inventario', 'id')->where('activo', true)],
+            'categoria_id' => [Rule::requiredIf($this->filled('categoria') || TipoInventario::whereKey($this->input('tipo_id'))->whereIn('clave', ['LABORATORIO', 'LABORATORIOS'])->exists()), 'nullable', 'uuid', Rule::exists('categorias_inventario', 'id')->where('activo', true)->where('ambito', TipoInventario::whereKey($this->input('tipo_id'))->whereIn('clave', ['LABORATORIO', 'LABORATORIOS'])->exists() ? 'LABORATORIO' : 'GENERAL')],
             'subcategoria_id' => [Rule::requiredIf($this->filled('grupo')), 'nullable', 'uuid', Rule::exists('subcategorias_inventario', 'id')->where('activo', true)->where('categoria_id', $this->input('categoria_id'))],
             'unidad_id' => [Rule::requiredIf($this->filled('unidadMedida')), 'nullable', 'uuid', Rule::exists('unidades_inventario', 'id')->where('activo', true)],
             'clasificacion' => ['nullable', 'string', Rule::exists('clasificaciones_inventario', 'clave')->where('activo', true)],

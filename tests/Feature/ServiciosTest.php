@@ -21,6 +21,50 @@ class ServiciosTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_crea_categoria_de_laboratorio_y_la_separa_del_catalogo_general(): void
+    {
+        $this->administrador();
+        $id = $this->postJson('/api/v1/inventario/configuracion/categorias', [
+            'nombre' => 'Hematología QA', 'prefijo' => 'HQA', 'ambito' => 'LABORATORIO',
+        ])->assertCreated()->assertJsonPath('data.ambito', 'LABORATORIO')->json('data.id');
+        $categoria = CategoriaInventario::findOrFail($id);
+        $this->assertDatabaseHas('categorias_inventario', ['id' => $id, 'ambito' => 'LABORATORIO']);
+        $general = $this->getJson('/api/v1/inventario/opciones')->assertOk()->json('data.categorias');
+        $laboratorio = $this->getJson('/api/v1/inventario/opciones?ambito=LABORATORIO')->assertOk()->json('data.categorias');
+        $this->assertArrayNotHasKey($categoria->clave, $general);
+        $this->assertArrayHasKey($categoria->clave, $laboratorio);
+    }
+
+    public function test_laboratorio_exige_categoria_del_catalogo_y_la_conserva_al_editar(): void
+    {
+        $this->administrador();
+        TipoInventario::firstOrCreate(['clave' => 'LABORATORIOS'], [
+            'nombre' => 'Laboratorios', 'tipo_base' => 'SERVICIO', 'activo' => true,
+        ]);
+        $categoria = CategoriaInventario::factory()->create(['activo' => true, 'ambito' => 'LABORATORIO']);
+        $datos = ['nombre' => 'Hemograma QA', 'descripcion' => 'Análisis QA', 'precioVenta' => '25.00', 'tipoOpcion' => 'LABORATORIOS'];
+        $this->postJson('/api/v1/inventario/servicios', $datos)->assertUnprocessable()->assertJsonValidationErrors('categoria_id');
+        $datos['categoria'] = 'CATEGORIA INEXISTENTE QA';
+        $this->postJson('/api/v1/inventario/servicios', $datos)->assertUnprocessable()->assertJsonValidationErrors('categoria_id');
+        $general = CategoriaInventario::factory()->create(['activo' => true, 'ambito' => 'GENERAL']);
+        $datos['categoria'] = $general->clave;
+        $this->postJson('/api/v1/inventario/servicios', $datos)->assertUnprocessable()->assertJsonValidationErrors('categoria_id');
+        $opciones = $this->getJson('/api/v1/inventario/opciones?ambito=LABORATORIO')->assertOk()->json('data.categorias');
+        $this->assertArrayHasKey($categoria->clave, $opciones);
+        $this->assertArrayNotHasKey($general->clave, $opciones);
+        $datos['categoria'] = $categoria->clave;
+        $id = $this->postJson('/api/v1/inventario/servicios', $datos)->assertCreated()->json('data.id');
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'categoria_id' => $categoria->id]);
+        $otra = CategoriaInventario::factory()->create(['activo' => true, 'ambito' => 'LABORATORIO']);
+        $datos['categoria'] = $otra->clave;
+        $this->putJson("/api/v1/inventario/servicios/{$id}", $datos)->assertOk()->assertJsonPath('data.categoria', $otra->clave);
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'categoria_id' => $otra->id]);
+        $categoria->update(['activo' => false]);
+        $datos['categoria'] = $categoria->clave;
+        $this->putJson("/api/v1/inventario/servicios/{$id}", $datos)->assertUnprocessable()->assertJsonValidationErrors('categoria_id');
+        $this->assertDatabaseHas('servicios', ['id' => $id, 'categoria_id' => $otra->id]);
+    }
+
     private function insumoPaquete(string $precio): ItemInventario
     {
         $tipo = TipoInventario::factory()->create(['tipo_base' => 'INSUMO', 'activo' => true]);
