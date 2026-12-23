@@ -68,6 +68,7 @@ Route::prefix('v1')->middleware(['web', 'auth:contable', VerificarAccesoContable
     Route::get('stock/estudios', [AdquisicionesController::class, 'estudios'])->middleware('can:MOVIMIENTOS_GESTIONAR');
     Route::get('stock/lotes', [StockController::class, 'index'])->middleware('can:CONSULTAR_INVENTARIO');
     Route::get('stock/bajo', [StockBajoController::class, 'index'])->middleware('can:CONSULTAR_INVENTARIO');
+    Route::get('stock/reporte-mensual', [StockBajoController::class, 'reporteMensual'])->middleware('can:CONSULTAR_INVENTARIO');
     Route::get('stock/items/{item}/movimientos', [StockBajoController::class, 'movimientos'])->whereNumber('item')->middleware('can:CONSULTAR_INVENTARIO');
     Route::get('inventario/items/opciones', [ItemsController::class, 'opciones'])->middleware('can:CONSULTAR_INVENTARIO');
     Route::get('inventario/items', [ItemsController::class, 'index'])->middleware('can:CONSULTAR_INVENTARIO');

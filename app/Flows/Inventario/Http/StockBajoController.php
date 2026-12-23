@@ -65,6 +65,22 @@ class StockBajoController extends Controller
         return response()->json(['item' => $this->presentar($visible), ...$consulta->handle($item->id, $ids, $desde, $hasta, $datos['agrupacion'] ?? 'mes', (int) ($datos['page'] ?? 1))]);
     }
 
+    public function reporteMensual(Request $request, ConsultarMovimientosItem $consulta): JsonResponse
+    {
+        $datos = $request->validate([
+            'mes' => ['sometimes', 'date_format:Y-m'],
+            'almacen_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:200'],
+        ]);
+        $ids = $this->almacenes($datos);
+        $desde = isset($datos['mes']) ? CarbonImmutable::createFromFormat('!Y-m', $datos['mes'], 'America/La_Paz') : CarbonImmutable::today('America/La_Paz')->startOfMonth();
+        $almacenes = $this->acceso->almacenes(AlmacenInventario::with('sucursal'))->orderBy('nombre')->get()
+            ->map(fn (AlmacenInventario $a): array => ['id' => $a->id, 'nombre' => $a->nombre, 'sucursal' => $a->sucursal?->nombre]);
+
+        return response()->json(['mes' => $desde->format('Y-m'), 'almacenes' => $almacenes,
+            ...$consulta->handle(null, $ids, $desde, $desde->endOfMonth()->startOfDay(), 'mes', (int) ($datos['page'] ?? 1))]);
+    }
+
     /** @param array<string, mixed> $datos @return list<int>|null */
     private function almacenes(array $datos): ?array
     {
