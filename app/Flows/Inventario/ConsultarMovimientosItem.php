@@ -74,14 +74,16 @@ class ConsultarMovimientosItem
             foreach ($devoluciones->limit(10001)->cursor() as $fila) {
                 abort_if(++$revisados > 10000, 422, 'Hay demasiadas devoluciones. Reduce el rango de fechas.');
                 foreach (json_decode($fila->movimientos, true, 512, JSON_THROW_ON_ERROR) as $indice => $linea) {
-                    if ($itemId !== null && (int) $linea['item_id'] !== $itemId) {
+                    $productoId = (int) ($linea['item_id'] ?? $linea['itemId'] ?? 0);
+                    abort_if($productoId <= 0, 422, 'Una devolución de farmacia no identifica el producto. Revisa la devolución antes de emitir el reporte.');
+                    if ($itemId !== null && $productoId !== $itemId) {
                         continue;
                     }
                     foreach (['salida' => $fila->almacen_origen_id, 'entrada' => $fila->almacen_destino_id] as $tipo => $almacenId) {
                         if ($almacenIds !== null && ! in_array((int) $almacenId, $almacenIds, true)) {
                             continue;
                         }
-                        $agregar('devolucion-'.$fila->id.'-'.$indice.'-'.$tipo, $fila->created_at, $tipo, 'Devolución de farmacia', (float) $linea['cantidad'], (int) $almacenId, 'DEV-'.strtoupper(substr($fila->id, 0, 8)), $linea['lote'] ?? '', (int) $linea['item_id']);
+                        $agregar('devolucion-'.$fila->id.'-'.$indice.'-'.$tipo, $fila->created_at, $tipo, 'Devolución de farmacia', (float) $linea['cantidad'], (int) $almacenId, 'DEV-'.strtoupper(substr($fila->id, 0, 8)), $linea['lote'] ?? '', $productoId);
                     }
                 }
             }
